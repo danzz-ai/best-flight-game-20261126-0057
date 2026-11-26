@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cirrus Courier — Island Air Runs</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1420; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hidden { display: none !important; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* --- HUD --- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .hud-box { background: rgba(8, 16, 28, 0.72); border: 1px solid rgba(127, 212, 255, 0.35); border-radius: 10px; padding: 8px 12px; backdrop-filter: blur(2px); }
+  #hud-left { position: absolute; top: 14px; left: 14px; display: flex; gap: 10px; }
+  .hud-num { text-align: center; min-width: 92px; }
+  .hud-num .label { font-size: 11px; letter-spacing: 2px; color: #9fd8ff; }
+  .hud-num .value { font-size: 26px; font-weight: 800; line-height: 1.1; text-shadow: 0 0 12px rgba(127, 212, 255, 0.7); }
+  #hud-right { position: absolute; top: 14px; right: 14px; width: 230px; text-align: right; }
+  #hud-right .row { display: flex; justify-content: space-between; font-size: 13px; margin: 2px 0; }
+  #hud-right .row b { font-size: 15px; }
+  .bar { height: 9px; background: rgba(255,255,255,0.16); border-radius: 5px; overflow: hidden; margin: 3px 0 7px; }
+  .bar > div { height: 100%; border-radius: 5px; transition: width 0.15s linear; }
+  #fuel-bar { background: #37d67a; width: 100%; }
+  #throttle-bar { background: #ffc93c; width: 0%; }
+  #hull-bar { background: #37d67a; width: 100%; }
+  #hud-score-line { font-size: 20px; font-weight: 800; }
+  #hud-timer { font-size: 22px; font-weight: 800; }
+  #hud-objective { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); max-width: 46%; text-align: center; font-size: 15px; font-weight: 700; color: #ffe9a8; padding: 8px 16px; }
+  #hud-target { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 800; color: #ffc93c; text-shadow: 0 0 10px rgba(255, 201, 60, 0.8); }
+  #hud-message { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: 800; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,0.8), 0 0 24px rgba(255, 201, 60, 0.6); transition: opacity 0.4s; text-align: center; }
+  #instruments { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); width: 500px; height: 110px; }
+  #hud-hint { position: absolute; bottom: 14px; left: 14px; font-size: 12px; color: rgba(255,255,255,0.75); line-height: 1.6; }
+  #mute-button { position: absolute; bottom: 14px; right: 14px; pointer-events: auto; background: rgba(8,16,28,0.72); color: #fff; border: 1px solid rgba(127,212,255,0.35); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+
+  /* --- Title screen --- */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, rgba(6, 18, 34, 0.55) 0%, rgba(6, 18, 34, 0.82) 100%); }
+  .panel { max-width: 680px; width: calc(100% - 40px); text-align: center; padding: 28px 30px; background: rgba(8, 20, 36, 0.86); border: 1px solid rgba(127, 212, 255, 0.4); border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  .game-title { font-size: 52px; font-weight: 900; letter-spacing: 3px; margin: 0; color: #ffc93c; text-shadow: 0 0 26px rgba(255, 201, 60, 0.55); }
+  .game-subtitle { font-size: 17px; color: #9fd8ff; margin: 6px 0 20px; letter-spacing: 1px; }
+  #mission-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+  .mission-card { display: block; width: 100%; text-align: left; background: rgba(127, 212, 255, 0.08); border: 1px solid rgba(127, 212, 255, 0.3); border-radius: 12px; padding: 12px 16px; color: #fff; cursor: pointer; font-family: inherit; }
+  .mission-card:hover, .mission-card.selected { background: rgba(255, 201, 60, 0.16); border-color: #ffc93c; }
+  .mission-name { display: block; font-size: 18px; font-weight: 800; color: #ffe9a8; }
+  .mission-goal { display: block; font-size: 13px; color: #d7ecff; margin: 3px 0; line-height: 1.45; }
+  .mission-meta { display: block; font-size: 12px; color: #9fd8ff; }
+  .big-button { background: #ffc93c; color: #231a00; border: none; border-radius: 12px; padding: 13px 34px; font-size: 19px; font-weight: 900; letter-spacing: 1px; cursor: pointer; font-family: inherit; box-shadow: 0 6px 24px rgba(255, 201, 60, 0.45); }
+  .big-button:hover { background: #ffd95e; }
+  .ghost-button { background: transparent; color: #9fd8ff; border: 1px solid rgba(127, 212, 255, 0.5); border-radius: 10px; padding: 9px 18px; font-size: 14px; cursor: pointer; font-family: inherit; margin-top: 12px; }
+  .controls { font-size: 13px; color: #cfe8ff; line-height: 1.8; margin-top: 18px; }
+  .controls b { color: #ffe9a8; }
+  .end-title { font-size: 42px; font-weight: 900; margin: 0 0 8px; }
+  .end-title.good { color: #37d67a; text-shadow: 0 0 22px rgba(55, 214, 122, 0.6); }
+  .end-title.bad { color: #ff6b5e; text-shadow: 0 0 22px rgba(255, 77, 61, 0.6); }
+  #end-detail { font-size: 16px; color: #d7ecff; margin-bottom: 10px; line-height: 1.5; }
+  #end-score { font-size: 26px; font-weight: 900; color: #ffc93c; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Cirrus Courier: fly the yellow courier plane through rings, land on the island runway and drop parcels"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="hud" class="hidden">
+  <div id="hud-left">
+    <div class="hud-box hud-num"><div class="label">ALTITUDE</div><div class="value" id="hud-alt">0 FT</div></div>
+    <div class="hud-box hud-num"><div class="label">SPEED</div><div class="value" id="hud-spd">0 KT</div></div>
+    <div class="hud-box hud-num"><div class="label">HEADING</div><div class="value" id="hud-hdg">000°</div></div>
+  </div>
+  <div id="hud-objective" class="hud-box"></div>
+  <div id="hud-target"></div>
+  <div id="hud-message"></div>
+  <div id="hud-right" class="hud-box">
+    <div class="row"><span>SCORE</span><b id="hud-score">0</b></div>
+    <div class="row"><span>TIME</span><b id="hud-timer">4:00</b></div>
+    <div class="row"><span>FUEL</span><b id="hud-fuel">100%</b></div>
+    <div class="bar"><div id="fuel-bar"></div></div>
+    <div class="row"><span>THROTTLE</span></div>
+    <div class="bar"><div id="throttle-bar"></div></div>
+    <div class="row"><span>HULL</span><b id="hud-hull">100%</b></div>
+    <div class="bar"><div id="hull-bar"></div></div>
+  </div>
+  <canvas id="instruments" width="500" height="110"></canvas>
+  <div id="hud-hint">W/S pitch · A/D bank · SHIFT throttle up · CTRL throttle down<br>Hold mouse to steer · C camera · SPACE drop parcel · P pause</div>
+  <button id="mute-button">🔊 Sound on</button>
+</div>
+
+<div id="title-screen" class="overlay">
+  <div class="panel">
+    <h1 class="game-title">CIRRUS COURIER</h1>
+    <p class="game-subtitle">Island air runs — one little yellow plane, three sorties, no room for a bad landing.</p>
+    <div id="mission-list"></div>
+    <button id="start-button" class="big-button">TAKE OFF ✈</button>
+    <div class="controls">
+      <b>W / ↑</b> nose up &nbsp;·&nbsp; <b>S / ↓</b> nose down &nbsp;·&nbsp; <b>A / D</b> bank &amp; turn<br>
+      <b>SHIFT</b> throttle up &nbsp;·&nbsp; <b>CTRL</b> throttle down &nbsp;·&nbsp; <b>B</b> brake<br>
+      <b>Hold mouse</b> steer &nbsp;·&nbsp; <b>C</b> cockpit view &nbsp;·&nbsp; <b>SPACE</b> drop parcel &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>R</b> restart
+    </div>
+  </div>
+</div>
+
+<div id="end-screen" class="overlay hidden">
+  <div class="panel">
+    <h2 id="end-title" class="end-title good">MISSION COMPLETE</h2>
+    <p id="end-detail"></p>
+    <div id="end-score">SCORE 0</div>
+    <button id="restart-button" class="big-button">FLY AGAIN (R)</button><br>
+    <button id="title-button" class="ghost-button">Back to missions</button>
+  </div>
+</div>
+
+<div id="pause-screen" class="overlay hidden">
+  <div class="panel">
+    <h2 class="end-title">PAUSED</h2>
+    <p id="end-detail">Press P or Enter to keep flying.</p>
+  </div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
